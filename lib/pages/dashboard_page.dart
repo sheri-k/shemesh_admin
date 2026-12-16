@@ -13,7 +13,7 @@ import 'package:shemesh_admin/widgets/user_growth_chart.dart';
 import 'package:shemesh_admin/utilities/debug_log.dart';
 
 const double _maxCardWidth = 240; // hard cap on each card's width
-const double _maxGridWidth = 1500; // group stays centered beyond this
+const double _maxGridWidth = 1500; // beyond this, groups stay on the right
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -70,7 +70,7 @@ class _DashboardPageState extends State<DashboardPage> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor:ColorConstants.secondaryScaffoldBckgrndColor,
+        backgroundColor: ColorConstants.secondaryScaffoldBckgrndColor,
         appBar: AppBar(
           title: const Center(
             child: Text(
@@ -85,7 +85,7 @@ class _DashboardPageState extends State<DashboardPage> {
           ],
         ),
         body: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(40),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -237,7 +237,8 @@ class _DashboardPageState extends State<DashboardPage> {
       //     color: ColorConstants.guestsQuizColor),
     ];
 
-    return Center(
+    return Align(
+      alignment: Alignment.centerRight,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: _maxGridWidth),
         child: Column(
@@ -277,7 +278,8 @@ class _DashboardPageState extends State<DashboardPage> {
               color: ColorConstants.groupsColor),
         ];
 
-        return Center(
+        return Align(
+          alignment: Alignment.centerRight,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: _maxGridWidth),
             child: Column(
