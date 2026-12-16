@@ -16,6 +16,10 @@ class ColorConstants {
   static const Color registeredUsersQuizColor = Color(0xFF06296F);
   static const Color guestsQuizColor = Color(0xfff47A00);
 
+  // Selected state of the database toggle and the date filter
+  static const Color selectedColor = Color(0xFF3D5A99);
+  static const Color selectedTextColor = Colors.white;
+
   // Study groups ((default) database only)
   static const Color groupsColor = Color(0xFF2E7D32);
 

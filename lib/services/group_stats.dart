@@ -19,7 +19,8 @@ class GroupStats {
   /// Largest group first.
   final List<GroupSummary> groups;
 
-  /// Groups created in the last [StatConsts.daysForNewUsers] days.
+  /// Groups created in the last [StatConsts.daysForNewGroups] days, whatever
+  /// "count from" date is chosen.
   final int newGroups;
 
   const GroupStats({
@@ -29,24 +30,38 @@ class GroupStats {
 
   int get totalGroups => groups.length;
 
-  static Future<GroupStats> load(FirebaseFirestore db) async {
+  /// With [from] set, the total and the list hold only groups created since
+  /// then. Deleted groups are gone from the database, so are never counted.
+  static Future<GroupStats> load(
+    FirebaseFirestore db, {
+    DateTime? from,
+  }) async {
     try {
       final snap = await db.collection('groups').get();
-      final summaries = await Future.wait(snap.docs.map(_summarize));
+      final docs = snap.docs.where((doc) {
+        return from == null || _createdSince(doc, from);
+      }).toList();
+      final summaries = await Future.wait(docs.map(_summarize));
       summaries.sort((a, b) => b.memberCount.compareTo(a.memberCount));
 
       final since = DateTime.now()
-          .subtract(const Duration(days: StatConsts.daysForNewUsers));
-      final newGroups = snap.docs.where((doc) {
-        final createdAt = doc.data()['created_at'];
-        return createdAt is Timestamp && !createdAt.toDate().isBefore(since);
-      }).length;
+          .subtract(const Duration(days: StatConsts.daysForNewGroups));
+      final newGroups =
+          snap.docs.where((doc) => _createdSince(doc, since)).length;
 
       return GroupStats(groups: summaries, newGroups: newGroups);
     } catch (e) {
       debugLog(name: tag, 'Failed to load group stats: $e');
       rethrow;
     }
+  }
+
+  static bool _createdSince(
+    QueryDocumentSnapshot<Map<String, dynamic>> group,
+    DateTime since,
+  ) {
+    final createdAt = group.data()['created_at'];
+    return createdAt is Timestamp && !createdAt.toDate().isBefore(since);
   }
 
   static Future<GroupSummary> _summarize(

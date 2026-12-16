@@ -53,4 +53,5 @@ No framework. All state is vanilla `StatefulWidget` + `setState()`. Async data i
 ### UI conventions
 - All UI is **RTL** (Hebrew). Wrap new layouts in `Directionality(textDirection: TextDirection.rtl, ...)` or rely on the app-level RTL setting.
 - Color palette and time-period constants are in `lib/config/common_consts.dart`.
+- Action buttons (login, refresh) are green: `ColorConstants.actionButtonColor`. Selected states, such as the database toggle and date filter, are not actions: they use white on darker blue (`ColorConstants.selectedColor` / `selectedTextColor`).
 - Cross-platform logging via `debugLog()` in `lib/utilities/debug_log.dart` — use this instead of `print()`.

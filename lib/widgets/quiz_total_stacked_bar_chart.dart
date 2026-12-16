@@ -40,7 +40,14 @@ class _StackedEntry {
 /// Stacked variant of QuizTotalBarChart: for each day/month it stacks the guest
 /// quiz submissions (purple) on top of the registered-user submissions.
 class QuizTotalStackedBarChart extends StatefulWidget {
-  const QuizTotalStackedBarChart({super.key, required this.excludedUids});
+  const QuizTotalStackedBarChart({
+    super.key,
+    required this.excludedUids,
+    this.from,
+  });
+
+  /// When set, submissions before this day are left out.
+  final DateTime? from;
 
   /// Resolved once per dashboard load and shared with the stat cards, so the
   /// excluded-user lookup runs only once.
@@ -102,10 +109,14 @@ class _QuizTotalStackedBarChartState extends State<QuizTotalStackedBarChart> {
     final Map<String, int> dailyGuestCounts = {};
     final today = DateTime.now();
     final startOfToday = DateTime(today.year, today.month, today.day);
+    final from = widget.from;
     final windowStart =
         startOfToday.subtract(Duration(days: StatConsts.daysForDailyChart - 1));
     for (int i = 0; i < StatConsts.daysForDailyChart; i++) {
       final d = windowStart.add(Duration(days: i));
+      if (from != null && d.isBefore(from)) {
+        continue;
+      }
       dailyRegisteredCounts[_dayKey(d)] = 0;
       dailyGuestCounts[_dayKey(d)] = 0;
     }
@@ -117,6 +128,9 @@ class _QuizTotalStackedBarChartState extends State<QuizTotalStackedBarChart> {
 
       final ts = doc['quiz_date'] as Timestamp;
       final date = ts.toDate();
+      if (from != null && date.isBefore(from)) {
+        continue;
+      }
 
       final monthKey = _monthKey(date);
       monthlyRegisteredCounts[monthKey] =
@@ -136,9 +150,23 @@ class _QuizTotalStackedBarChartState extends State<QuizTotalStackedBarChart> {
         dailyGuestCounts[doc.id] = count;
       }
     }
-    for (final doc in guestMonthlySnap.docs) {
-      final count = (doc.data()['guestQuizzes'] as num?)?.toInt() ?? 0;
-      monthlyGuestCounts[doc.id] = count;
+    if (from == null) {
+      for (final doc in guestMonthlySnap.docs) {
+        final count = (doc.data()['guestQuizzes'] as num?)?.toInt() ?? 0;
+        monthlyGuestCounts[doc.id] = count;
+      }
+    } else {
+      // A monthly document can't be cut at a date, so build the months from
+      // the days since that date.
+      for (final doc in guestDailySnap.docs) {
+        if (doc.id.compareTo(_dayKey(from)) < 0) {
+          continue;
+        }
+        final count = (doc.data()['guestQuizzes'] as num?)?.toInt() ?? 0;
+        final monthKey = doc.id.substring(0, 7);
+        monthlyGuestCounts[monthKey] =
+            (monthlyGuestCounts[monthKey] ?? 0) + count;
+      }
     }
 
     // Fill in any gap months with 0 so a month without quizzes still shows a

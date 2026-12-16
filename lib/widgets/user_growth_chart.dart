@@ -3,6 +3,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:shemesh_admin/config/color_constants.dart';
+import 'package:shemesh_admin/config/dashboard_labels.dart';
 import 'package:shemesh_admin/services/firebase_service.dart';
 import 'package:shemesh_admin/utilities/debug_log.dart';
 import 'package:shemesh_admin/widgets/chart_card.dart';
@@ -11,7 +12,10 @@ const double _minWidthPerPoint = 55.0;
 const double _yAxisPanelWidth = 64.0;
 
 class UserGrowthChart extends StatefulWidget {
-  const UserGrowthChart({super.key});
+  const UserGrowthChart({super.key, this.from});
+
+  /// When set, only users registered since this day are counted.
+  final DateTime? from;
 
   @override
   State<UserGrowthChart> createState() => _UserGrowthChartState();
@@ -53,6 +57,11 @@ class _UserGrowthChartState extends State<UserGrowthChart> {
         date = DateTime.parse(data['date_of_registration']);
       }
 
+      final from = widget.from;
+      if (from != null && date.isBefore(from)) {
+        continue;
+      }
+
       earliest ??= date;
       if (date.isBefore(earliest)) earliest = date;
 
@@ -61,7 +70,12 @@ class _UserGrowthChartState extends State<UserGrowthChart> {
       registrations[key] = (registrations[key] ?? 0) + 1;
     }
 
-    if (earliest == null) return;
+    if (earliest == null) {
+      if (mounted) {
+        setState(() => loading = false);
+      }
+      return;
+    }
 
     debugLog(name: tag, 'Earliest registration: $earliest');
 
@@ -92,6 +106,14 @@ class _UserGrowthChartState extends State<UserGrowthChart> {
   @override
   Widget build(BuildContext context) {
     if (loading) return ChartCard.loadingPlaceholder();
+
+    if (monthlyTotals.isEmpty) {
+      return const ChartCard(
+        title: 'גידול במספר המשתמשים',
+        height: 100,
+        chart: Center(child: Text(DashboardLabels.noDataFromDate)),
+      );
+    }
 
     final entries = monthlyTotals.entries.toList();
     final maxValue =

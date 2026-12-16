@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shemesh_admin/config/color_constants.dart';
 import 'package:shemesh_admin/config/common_consts.dart';
 import 'package:shemesh_admin/config/dashboard_labels.dart';
+import 'package:shemesh_admin/config/stat_consts.dart';
 import 'package:shemesh_admin/services/dashboard_stats.dart';
 import 'package:shemesh_admin/services/excluded_users.dart';
 import 'package:shemesh_admin/services/firebase_service.dart';
@@ -33,6 +34,9 @@ class _DashboardPageState extends State<DashboardPage> {
   // Only loaded for the (default) database; null while showing production.
   Future<GroupStats>? _futureGroupStats;
 
+  // The "count from" day picked in the (default) view; null means all data.
+  DateTime? _fromDate = StatConsts.defaultCountFromDate;
+
   // Bumped on each refresh. Used as the charts' ValueKey so that changing it
   // recreates their State, re-running their initState() -> loadData().
   int _refreshToken = 0;
@@ -43,11 +47,21 @@ class _DashboardPageState extends State<DashboardPage> {
     _load();
   }
 
+  // The date filter is only offered for (default), so production ignores it.
+  DateTime? get _activeFromDate =>
+      FirebaseService().selected == AppDatabase.standard ? _fromDate : null;
+
   void _load() {
     _futureExcludedUids = ExcludedUsers.loadUids(FirebaseService().firestore);
-    _futureStats = DashboardStats.loadStats(excludedUids: _futureExcludedUids);
+    _futureStats = DashboardStats.loadStats(
+      excludedUids: _futureExcludedUids,
+      from: _activeFromDate,
+    );
     _futureGroupStats = FirebaseService().selected == AppDatabase.standard
-        ? GroupStats.load(FirebaseService().firestore)
+        ? GroupStats.load(
+            FirebaseService().firestore,
+            from: _activeFromDate,
+          )
         : null;
   }
 
@@ -55,6 +69,25 @@ class _DashboardPageState extends State<DashboardPage> {
     debugLog(name: tag, 'Switching to database ${database.databaseId}');
     FirebaseService().selected = database;
     _refreshStats();
+  }
+
+  void _selectFromDate(DateTime? date) {
+    debugLog(name: tag, 'Counting data from ${date ?? 'the beginning'}');
+    _fromDate = date;
+    _refreshStats();
+  }
+
+  Future<void> _pickFromDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _fromDate ?? now,
+      firstDate: DateTime(2024),
+      lastDate: now,
+    );
+    if (picked != null && mounted) {
+      _selectFromDate(picked);
+    }
   }
 
   void _refreshStats() {
@@ -89,6 +122,10 @@ class _DashboardPageState extends State<DashboardPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (FirebaseService().selected == AppDatabase.standard) ...[
+                _buildDateFilter(),
+                const SizedBox(height: 16),
+              ],
               // Keyed so a reload starts empty, never showing the previous
               // database's numbers under the newly selected one.
               FutureBuilder<DashboardStats>(
@@ -113,9 +150,13 @@ class _DashboardPageState extends State<DashboardPage> {
               QuizTotalStackedBarChart(
                 key: ValueKey('quiz-chart-$_refreshToken'),
                 excludedUids: _futureExcludedUids,
+                from: _activeFromDate,
               ),
               const SizedBox(height: 30),
-              UserGrowthChart(key: ValueKey('growth-chart-$_refreshToken')),
+              UserGrowthChart(
+                key: ValueKey('growth-chart-$_refreshToken'),
+                from: _activeFromDate,
+              ),
               const SizedBox(height: 30),
             ],
           ),
@@ -143,11 +184,76 @@ class _DashboardPageState extends State<DashboardPage> {
           onSelectionChanged: (selection) => _selectDatabase(selection.first),
           style: SegmentedButton.styleFrom(
             foregroundColor: ColorConstants.primaryTextColor,
-            selectedForegroundColor: ColorConstants.primaryTextColor,
-            selectedBackgroundColor: ColorConstants.actionButtonColor,
+            selectedForegroundColor: ColorConstants.selectedTextColor,
+            selectedBackgroundColor: ColorConstants.selectedColor,
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildDateFilter() {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final from = _fromDate;
+    final isOtherDate = from != null && from != today;
+
+    // The page is right-to-left, so "end" is the left side of the screen.
+    return Wrap(
+      alignment: WrapAlignment.end,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        const Text(
+          DashboardLabels.countFrom,
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: ColorConstants.primaryTextColor,
+          ),
+        ),
+        _buildDateChip(
+          label: DashboardLabels.allData,
+          selected: from == null,
+          onSelected: () => _selectFromDate(null),
+        ),
+        _buildDateChip(
+          label: DashboardLabels.today,
+          selected: from == today,
+          onSelected: () => _selectFromDate(today),
+        ),
+        _buildDateChip(
+          label: isOtherDate
+              ? '${from.day}/${from.month}/${from.year}'
+              : DashboardLabels.pickDate,
+          selected: isOtherDate,
+          onSelected: _pickFromDate,
+          icon: Icons.calendar_today,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDateChip({
+    required String label,
+    required bool selected,
+    required VoidCallback onSelected,
+    IconData? icon,
+  }) {
+    final textColor = selected
+        ? ColorConstants.selectedTextColor
+        : ColorConstants.primaryTextColor;
+
+    return ChoiceChip(
+      avatar: icon == null ? null : Icon(icon, size: 16, color: textColor),
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => onSelected(),
+      showCheckmark: false,
+      backgroundColor: ColorConstants.primaryScaffoldBckgrndColor,
+      selectedColor: ColorConstants.selectedColor,
+      labelStyle: TextStyle(color: textColor),
     );
   }
 
@@ -187,39 +293,62 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   Widget _buildStatCards(DashboardStats stats) {
+    // With a "count from" date chosen, the cards describe the time since it.
+    final sinceDate = _activeFromDate != null;
+    final isDefault = FirebaseService().selected == AppDatabase.standard;
+
+    final totalUsersCard = StatCard(
+        title: sinceDate
+            ? DashboardLabels.usersSinceDate
+            : DashboardLabels.totalUsers,
+        value: stats.totalUsers.toString(),
+        color: ColorConstants.registeredUsersColor);
+    final quizzesTodayCard = StatCard(
+        title: DashboardLabels.quizzesToday,
+        value: stats.quizzesToday.toString(),
+        color: ColorConstants.registeredUsersQuizColor);
+    final quizzesThisMonthCard = StatCard(
+        title: DashboardLabels.quizzesThisCalendarMonth,
+        value: stats.quizzesThisCalendarMonth.toString(),
+        color: ColorConstants.registeredUsersQuizColor);
+    final recentQuizzesCard = StatCard(
+        title: sinceDate
+            ? DashboardLabels.quizzesSinceDate
+            : DashboardLabels.quizzesThisMonth,
+        value: stats.quizzesSubmittedRecently.toString(),
+        color: ColorConstants.registeredUsersQuizColor);
+
     // Card order is kept parallel between the two sections so that comparable
     // registered/guest metrics line up in the same grid column (e.g. "today"
-    // above "guests today", "this month" above "guests this month").
+    // above "guests today", "since the date" above "guests since the date").
     final registeredCards = [
+      totalUsersCard,
+      quizzesTodayCard,
+      if (sinceDate) ...[
+        recentQuizzesCard,
+        quizzesThisMonthCard,
+      ] else ...[
+        quizzesThisMonthCard,
+        recentQuizzesCard,
+      ],
       StatCard(
-          title: DashboardLabels.totalUsers,
-          value: stats.totalUsers.toString(),
-          color: ColorConstants.registeredUsersColor),
-      StatCard(
-          title: DashboardLabels.quizzesToday,
-          value: stats.quizzesToday.toString(),
-          color: ColorConstants.registeredUsersQuizColor),
-      StatCard(
-          title: DashboardLabels.quizzesThisCalendarMonth,
-          value: stats.quizzesThisCalendarMonth.toString(),
-          color: ColorConstants.registeredUsersQuizColor),
-      StatCard(
-          title: DashboardLabels.quizzesThisMonth,
-          value: stats.quizzesSubmittedRecently.toString(),
-          color: ColorConstants.registeredUsersQuizColor),
-      StatCard(
-          title: DashboardLabels.activeUsers,
+          title: sinceDate
+              ? DashboardLabels.activeUsersSinceDate
+              : DashboardLabels.activeUsers,
           value: stats.activeUsers.toString(),
           color: ColorConstants.registeredUsersColor),
-      StatCard(
-          title: DashboardLabels.newUsers,
-          value: stats.newUsersNDays.toString(),
-          color: ColorConstants.registeredUsersColor),
+      if (!isDefault)
+        StatCard(
+            title: DashboardLabels.newUsers,
+            value: stats.newUsersNDays.toString(),
+            color: ColorConstants.registeredUsersColor),
     ];
 
     final guestCards = [
       StatCard(
-          title: DashboardLabels.totalGuestLogins,
+          title: sinceDate
+              ? DashboardLabels.guestLoginsSinceDate
+              : DashboardLabels.totalGuestLogins,
           value: stats.totalGuestLogins.toString(),
           color: ColorConstants.guestsColor),
       StatCard(
@@ -227,14 +356,14 @@ class _DashboardPageState extends State<DashboardPage> {
           value: stats.guestQuizzesToday.toString(),
           color: ColorConstants.guestsQuizColor),
       StatCard(
-          title: DashboardLabels.guestQuizzesThisMonth,
-          value: stats.guestQuizzesThisMonth.toString(),
+          title: sinceDate
+              ? DashboardLabels.quizzesSinceDate
+              : DashboardLabels.guestQuizzesThisMonth,
+          value: (sinceDate
+                  ? stats.totalGuestQuizzes
+                  : stats.guestQuizzesThisMonth)
+              .toString(),
           color: ColorConstants.guestsQuizColor),
-      // Hidden for now — "total quizzes submitted by guests".
-      // StatCard(
-      //     title: DashboardLabels.totalGuestQuizzes,
-      //     value: stats.totalGuestQuizzes.toString(),
-      //     color: ColorConstants.guestsQuizColor),
     ];
 
     return Align(
@@ -269,7 +398,9 @@ class _DashboardPageState extends State<DashboardPage> {
         final stats = snapshot.data!;
         final groupCards = [
           StatCard(
-              title: DashboardLabels.totalGroups,
+              title: _activeFromDate == null
+                  ? DashboardLabels.totalGroups
+                  : DashboardLabels.groupsSinceDate,
               value: stats.totalGroups.toString(),
               color: ColorConstants.groupsColor),
           StatCard(
