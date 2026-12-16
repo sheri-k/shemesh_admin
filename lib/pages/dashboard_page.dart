@@ -5,6 +5,8 @@ import 'package:shemesh_admin/config/dashboard_labels.dart';
 import 'package:shemesh_admin/services/dashboard_stats.dart';
 import 'package:shemesh_admin/services/excluded_users.dart';
 import 'package:shemesh_admin/services/firebase_service.dart';
+import 'package:shemesh_admin/services/group_stats.dart';
+import 'package:shemesh_admin/widgets/group_members_table.dart';
 import 'package:shemesh_admin/widgets/quiz_total_stacked_bar_chart.dart';
 import 'package:shemesh_admin/widgets/stat_card.dart';
 import 'package:shemesh_admin/widgets/user_growth_chart.dart';
@@ -28,6 +30,9 @@ class _DashboardPageState extends State<DashboardPage> {
   // the excluded-user lookup runs only once per dashboard load / refresh.
   late Future<Set<String>> _futureExcludedUids;
 
+  // Only loaded for the (default) database; null while showing production.
+  Future<GroupStats>? _futureGroupStats;
+
   // Bumped on each refresh. Used as the charts' ValueKey so that changing it
   // recreates their State, re-running their initState() -> loadData().
   int _refreshToken = 0;
@@ -41,6 +46,15 @@ class _DashboardPageState extends State<DashboardPage> {
   void _load() {
     _futureExcludedUids = ExcludedUsers.loadUids(FirebaseService().firestore);
     _futureStats = DashboardStats.loadStats(excludedUids: _futureExcludedUids);
+    _futureGroupStats = FirebaseService().selected == AppDatabase.standard
+        ? GroupStats.load(FirebaseService().firestore)
+        : null;
+  }
+
+  void _selectDatabase(AppDatabase database) {
+    debugLog(name: tag, 'Switching to database ${database.databaseId}');
+    FirebaseService().selected = database;
+    _refreshStats();
   }
 
   void _refreshStats() {
@@ -56,6 +70,7 @@ class _DashboardPageState extends State<DashboardPage> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
+        backgroundColor:ColorConstants.secondaryScaffoldBckgrndColor,
         appBar: AppBar(
           title: const Center(
             child: Text(
@@ -65,13 +80,19 @@ class _DashboardPageState extends State<DashboardPage> {
             ),
           ),
           backgroundColor: ColorConstants.appBarColor,
+          actions: [
+            _buildDatabaseToggle(),
+          ],
         ),
         body: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // Keyed so a reload starts empty, never showing the previous
+              // database's numbers under the newly selected one.
               FutureBuilder<DashboardStats>(
+                key: ValueKey('stats-$_refreshToken'),
                 future: _futureStats,
                 builder: (context, snapshot) {
                   if (snapshot.hasError) {
@@ -84,6 +105,10 @@ class _DashboardPageState extends State<DashboardPage> {
                   return _buildStatsSection(snapshot.data!);
                 },
               ),
+              if (_futureGroupStats != null) ...[
+                const SizedBox(height: 24),
+                _buildGroupsSection(),
+              ],
               const SizedBox(height: 24),
               QuizTotalStackedBarChart(
                 key: ValueKey('quiz-chart-$_refreshToken'),
@@ -93,6 +118,33 @@ class _DashboardPageState extends State<DashboardPage> {
               UserGrowthChart(key: ValueKey('growth-chart-$_refreshToken')),
               const SizedBox(height: 30),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDatabaseToggle() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Center(
+        child: SegmentedButton<AppDatabase>(
+          segments: const [
+            ButtonSegment(
+              value: AppDatabase.production,
+              label: Text(DashboardLabels.productionDatabase),
+            ),
+            ButtonSegment(
+              value: AppDatabase.standard,
+              label: Text(DashboardLabels.defaultDatabase),
+            ),
+          ],
+          selected: {FirebaseService().selected},
+          onSelectionChanged: (selection) => _selectDatabase(selection.first),
+          style: SegmentedButton.styleFrom(
+            foregroundColor: ColorConstants.primaryTextColor,
+            selectedForegroundColor: ColorConstants.primaryTextColor,
+            selectedBackgroundColor: ColorConstants.actionButtonColor,
           ),
         ),
       ),
@@ -198,6 +250,47 @@ class _DashboardPageState extends State<DashboardPage> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildGroupsSection() {
+    return FutureBuilder<GroupStats>(
+      key: ValueKey('groups-$_refreshToken'),
+      future: _futureGroupStats,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Text('Error: ${snapshot.error}');
+        }
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final stats = snapshot.data!;
+        final groupCards = [
+          StatCard(
+              title: DashboardLabels.totalGroups,
+              value: stats.totalGroups.toString(),
+              color: ColorConstants.groupsColor),
+          StatCard(
+              title: DashboardLabels.newGroups,
+              value: stats.newGroups.toString(),
+              color: ColorConstants.groupsColor),
+        ];
+
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _maxGridWidth),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildCardGroup(DashboardLabels.groupsSection, groupCards),
+                const SizedBox(height: 12),
+                GroupMembersTable(groups: stats.groups),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 

@@ -78,6 +78,11 @@ class _UserGrowthChartState extends State<UserGrowthChart> {
       current = DateTime(current.year, current.month + 1);
     }
 
+    // Switching database replaces this chart, possibly while it is loading.
+    if (!mounted) {
+      return;
+    }
+
     setState(() {
       monthlyTotals = totals;
       loading = false;

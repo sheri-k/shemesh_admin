@@ -6,18 +6,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ### Build
 ```bash
-# Build for production database
-./build.sh prod
-
-# Build for default (dev) database
-./build.sh dev
+./build.sh
 ```
-Both scripts run `flutter build web --dart-define=DATABASE_ID=<value>` and output to `build/web/`.
+Outputs to `build/web/`. One build serves both databases.
 
 ### Run locally
 ```bash
-flutter run -d chrome --dart-define=DATABASE_ID=production
-flutter run -d chrome --dart-define=DATABASE_ID='(default)'
+flutter run -d chrome
 ```
 
 ### Deploy
@@ -40,12 +35,9 @@ The only test file (`test/widget_test.dart`) is an unmodified generated template
 4. Dashboard calls `DashboardStats.loadStats()` which fans out parallel Firestore queries via `Future.wait()`
 
 ### Firebase / multi-database
-`FirebaseService` (singleton) reads the database via:
-```dart
-const databaseId = String.fromEnvironment('DATABASE_ID', defaultValue: '(default)');
-```
+The dashboard has a **Production | Default** toggle in the app bar. `FirebaseService().selected` (an `AppDatabase`, starting at production) picks which database `FirebaseService().firestore` returns:
 - `'production'` — production Firestore database
-- `'(default)'` — development Firestore database
+- `'(default)'` — development Firestore database; also shows the study-groups section
 
 All Firestore access goes through `FirebaseService().firestore` — never instantiate `FirebaseFirestore.instance` directly, as it would bypass the selected database.
 
@@ -56,6 +48,7 @@ No framework. All state is vanilla `StatefulWidget` + `setState()`. Async data i
 - `users` — total count, active (last 7 days via `last_login`), new registrations (last 30 days via `date_of_registration`)
 - `collectionGroup('test_data')` — quiz submissions by date
 - `analytics/guest_stats` — guest login and quiz submission counts
+- `groups` and `groups/{id}/members` — study-group counts (`(default)` only)
 
 ### UI conventions
 - All UI is **RTL** (Hebrew). Wrap new layouts in `Directionality(textDirection: TextDirection.rtl, ...)` or rely on the app-level RTL setting.

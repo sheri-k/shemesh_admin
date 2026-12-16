@@ -16,6 +16,9 @@ class ColorConstants {
   static const Color registeredUsersQuizColor = Color(0xFF06296F);
   static const Color guestsQuizColor = Color(0xfff47A00);
 
+  // Study groups ((default) database only)
+  static const Color groupsColor = Color(0xFF2E7D32);
+
   // Quiz-submissions bar chart
   static const Color chartTooltipBackground = Colors.white;
   static const Color chartTooltipTotalColor = Colors.black;

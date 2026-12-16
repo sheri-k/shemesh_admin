@@ -147,6 +147,11 @@ class _QuizTotalStackedBarChartState extends State<QuizTotalStackedBarChart> {
     // series keyed identically.
     _fillMonthlyGaps(monthlyRegisteredCounts, monthlyGuestCounts, today);
 
+    // Switching database replaces this chart, possibly while it is loading.
+    if (!mounted) {
+      return;
+    }
+
     setState(() {
       monthlyRegistered = _sortedByKey(monthlyRegisteredCounts);
       monthlyGuest = _sortedByKey(monthlyGuestCounts);
@@ -221,7 +226,8 @@ class _QuizTotalStackedBarChartState extends State<QuizTotalStackedBarChart> {
                 _buildTotalLabel(
                   total: entries[i].total,
                   centerX: leftInset + plotWidth * (i + 0.5) / n,
-                  barTopY: _topLabelHeight + plotHeight * (1 - entries[i].total / maxY),
+                  barTopY: _topLabelHeight +
+                      plotHeight * (1 - entries[i].total / maxY),
                 ),
             // Painted last → on top, so the tooltip hides the labels under it.
             chart,
