@@ -61,6 +61,7 @@ class _DashboardPageState extends State<DashboardPage> {
         ? GroupStats.load(
             FirebaseService().firestore,
             from: _activeFromDate,
+            excludedUids: _futureExcludedUids,
           )
         : null;
   }

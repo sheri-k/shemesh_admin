@@ -3,7 +3,7 @@ import 'package:shemesh_admin/config/color_constants.dart';
 import 'package:shemesh_admin/config/dashboard_labels.dart';
 import 'package:shemesh_admin/services/group_stats.dart';
 
-/// Lists every study group with its number of members.
+/// Lists every study group with its number of members and shared results.
 class GroupMembersTable extends StatelessWidget {
   final List<GroupSummary> groups;
 
@@ -46,6 +46,14 @@ class GroupMembersTable extends StatelessWidget {
           label: Text(DashboardLabels.groupMembers),
           numeric: true,
         ),
+        DataColumn(
+          label: Text(DashboardLabels.groupSharedToday),
+          numeric: true,
+        ),
+        DataColumn(
+          label: Text(DashboardLabels.groupSharedTotal),
+          numeric: true,
+        ),
       ],
       rows: groups.map(_buildRow).toList(),
     );
@@ -56,6 +64,8 @@ class GroupMembersTable extends StatelessWidget {
       cells: [
         DataCell(Text(group.name)),
         DataCell(Text(group.memberCount.toString())),
+        DataCell(Text(group.sharedToday.toString())),
+        DataCell(Text(group.sharedTotal.toString())),
       ],
     );
   }

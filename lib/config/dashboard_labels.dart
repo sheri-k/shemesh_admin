@@ -27,6 +27,8 @@ class DashboardLabels {
       'קבוצות שנוצרו בשבוע האחרון (${StatConsts.daysForNewGroups} ימים)';
   static const String groupName = 'שם הקבוצה';
   static const String groupMembers = 'חברים (כולל מנהל)';
+  static const String groupSharedToday = 'תוצאות ששותפו היום';
+  static const String groupSharedTotal = 'תוצאות ששותפו מאז הקמת הקבוצה';
   static const String usersSinceDate = 'משתמשים שנרשמו מהתאריך שנבחר';
   static const String activeUsersSinceDate =
       'משתמשים רשומים פעילים מהתאריך שנבחר';
