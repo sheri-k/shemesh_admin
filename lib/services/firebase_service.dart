@@ -3,6 +3,16 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:shemesh_admin/firebase_options.dart';
 
+/// The Firestore databases the dashboard can show.
+enum AppDatabase {
+  production('production'),
+  standard('(default)');
+
+  const AppDatabase(this.databaseId);
+
+  final String databaseId;
+}
+
 class FirebaseService {
   static const String tag = "FirebaseService";
   // Private constructor for singleton
@@ -12,12 +22,18 @@ class FirebaseService {
   factory FirebaseService() => _instance;
 
   late final FirebaseApp app;
-  late final FirebaseFirestore _firestore;
+
+  /// The database every query reads from; changed by the dashboard toggle.
+  AppDatabase selected = AppDatabase.production;
 
   Future<void>? _initFuture;
 
-  /// Public access to Firestore
-  FirebaseFirestore get firestore => _firestore;
+  /// Public access to Firestore, for the currently selected database.
+  /// instanceFor() caches one instance per database, so this is cheap.
+  FirebaseFirestore get firestore => FirebaseFirestore.instanceFor(
+        app: app,
+        databaseId: selected.databaseId,
+      );
 
   Future<void> init() {
     _initFuture ??= _init();
@@ -32,17 +48,8 @@ class FirebaseService {
 
   /// Initialize Firebase once
   Future<void> _init() async {
-    // Declare 'app' locally so it is accessible in the scope of this method
-    late final FirebaseApp app;
-
     app = await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
-    );
-
-    const databaseId = String.fromEnvironment('DATABASE_ID', defaultValue: '(default)');
-    _firestore = FirebaseFirestore.instanceFor(
-      app: app,
-      databaseId: databaseId,
     );
   }
 }

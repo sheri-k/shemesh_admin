@@ -15,7 +15,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Shemesh Begivon Dashboard',
+      title: 'Dashboard - Shemesh Begivon',
       debugShowCheckedModeBanner: false,
       home: AdminLoginPage(),
       //home: DashboardPage(),

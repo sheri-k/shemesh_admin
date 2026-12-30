@@ -26,15 +26,7 @@
       "request": "launch",
       "type": "dart",
       "deviceId": "chrome",
-      "args": ["--web-port=8085", "--dart-define=DATABASE_ID=(default)"],
-      "flutterMode": "debug"
-    },
-    {
-      "name": "Flutter Web (Chrome) on Port 8085 - production",
-      "request": "launch",
-      "type": "dart",
-      "deviceId": "chrome",
-      "args": ["--web-port=8085", "--dart-define=DATABASE_ID=production"],
+      "args": ["--web-port=8085"],
       "flutterMode": "debug"
     }
   ]
